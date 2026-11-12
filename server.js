@@ -13,7 +13,6 @@ app.use(express.json({ limit: "50kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 // ---------- DATABASE (Postgres / Neon) ----------
-// File ppdb.db tidak bisa dipakai di Vercel (tidak ada penyimpanan tetap), jadi data disimpan di Postgres.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 3,
@@ -76,14 +75,18 @@ const tanda = data => crypto.createHmac("sha256", SECRET).update(data).digest("b
 
 function sesiValid(req) {
   if (!SECRET) return false;
-  const m = /(?:^|;\s*)sesi=([^;]+)/.exec(req.headers.cookie || "");
-  if (!m) return false;
-  const [isi, ttd] = decodeURIComponent(m[1]).split(".");
-  if (!isi || !ttd) return false;
-  const benar = tanda(isi);
-  if (ttd.length !== benar.length) return false;
-  if (!crypto.timingSafeEqual(Buffer.from(ttd), Buffer.from(benar))) return false;
-  return Number(isi) > Date.now();
+  try {
+    const m = /(?:^|;\s*)sesi=([^;]+)/.exec(req.headers.cookie || "");
+    if (!m) return false;
+    const [isi, ttd] = decodeURIComponent(m[1]).split(".");
+    if (!isi || !ttd) return false;
+    const benar = tanda(isi);
+    if (ttd.length !== benar.length) return false;
+    if (!crypto.timingSafeEqual(Buffer.from(ttd), Buffer.from(benar))) return false;
+    return Number(isi) > Date.now();
+  } catch {
+    return false;   // cookie rusak dianggap belum login
+  }
 }
 
 function cookie(req, nilai, umurDetik) {
@@ -130,7 +133,7 @@ app.use("/api", aman(async (req, res, next) => {
   next();
 }));
 
-// ---------- n8n ----------
+// ---------- n8n: simpan pendaftar ke spreadsheet ----------
 // Di Vercel, proses bisa dihentikan setelah respons dikirim, jadi n8n ditunggu dulu sebelum membalas.
 async function kirimKeN8n(data) {
   if (!process.env.N8N_WEBHOOK_URL) {
@@ -250,19 +253,20 @@ app.post("/api/chat", wajibLogin, aman(async (req, res) => {
   if (!url) {
     return res.status(503).json({ error: "Asisten AI belum tersambung. Isi N8N_CHAT_URL di pengaturan server." });
   }
-  const pesan = String(req.body.pesan || "").trim().slice(0, 1000);
+  const body = req.body || {};
+  const pesan = String(body.pesan || "").trim().slice(0, 1000);
   if (!pesan) return res.status(400).json({ error: "pesan kosong" });
 
-  const riwayat = (Array.isArray(req.body.riwayat) ? req.body.riwayat : [])
+  const riwayat = (Array.isArray(body.riwayat) ? body.riwayat : [])
     .filter(m => m && ["user", "assistant"].includes(m.role))
     .slice(-10)
-    .map(m => ({ role: m.role, content: String(m.content).slice(0, 1000) }));
+    .map(m => ({ role: m.role, content: String(m.content ?? "").slice(0, 1000) }));
 
   const c = await hitungFunnel();
   const sistem = `Kamu asisten panitia PPDB PAUD Mutiara Bunda 2 (tahun ajaran 2027/2028).
 Jawab dalam bahasa Indonesia, singkat, ramah, dan jelas.
 Kuota 60 murid. Uang pangkal Rp 1.500.000, SPP Rp 350.000/bulan.
-Data terkini: pengunjung ${c.pengunjung}, mengisi formulir ${c.t1}, observasi ${c.t2}, diterima ${c.t3}, daftar ulang ${c.t4}.
+Data terkini: pengunjung ${Math.max(c.pengunjung, c.t1)}, mengisi formulir ${c.t1}, observasi ${c.t2}, diterima ${c.t3}, daftar ulang ${c.t4}.
 ATURAN: hanya bahas PPDB sekolah ini. Kalau pertanyaannya di luar itu, tolak dengan sopan. Jangan mengarang angka yang tidak ada di data di atas.`;
 
   const prompt =
@@ -275,22 +279,25 @@ ATURAN: hanya bahas PPDB sekolah ini. Kalau pertanyaannya di luar itu, tolak den
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-api-key": process.env.N8N_WEBHOOK_KEY || "" },
-      body: JSON.stringify({ sistem, prompt, pesan }),
+      // 'riwayat' ikut dikirim supaya prompt lama di n8n (yang memakai body.riwayat) tetap jalan.
+      body: JSON.stringify({ sistem, prompt, pesan, riwayat }),
       signal: AbortSignal.timeout(25000)
     });
     if (!r.ok) throw new Error("n8n membalas status " + r.status);
     const data = await r.json();
-    const jawaban = String(data.jawaban ?? data.output ?? "").trim();
+    const jawaban = String(data.jawaban ?? data.output ?? data.text ?? "").trim();
     if (!jawaban) throw new Error("n8n tidak mengirim jawaban");
     res.json({ jawaban });
   } catch (err) {
     console.error("Chat n8n:", err.message);
-    res.status(502).json({ error: "Asisten AI belum bisa dihubungi. Pastikan workflow chat di n8n sudah di-Publish." });
+    res.status(502).json({ error: "Asisten AI belum bisa dihubungi. Pastikan workflow chat di n8n sudah aktif (Published)." });
   }
 }));
 
 // ---------- PENANGANAN ERROR ----------
 app.use((err, req, res, next) => {
+  if (err && err.type === "entity.parse.failed") return res.status(400).json({ error: "Format data tidak valid" });
+  if (err && err.type === "entity.too.large") return res.status(413).json({ error: "Data terlalu besar" });
   console.error(err);
   res.status(500).json({ error: "Terjadi kesalahan di server" });
 });
