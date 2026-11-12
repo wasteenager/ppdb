@@ -20,6 +20,7 @@
     .frm-link { display: flex; gap: 8px; flex-wrap: wrap; }
     .frm-link input { flex: 1; min-width: 0; }
     .frm-link .btn { width: auto; margin-top: 0; padding: 11px 18px; }
+    .kosong { color: var(--mut); font-size: 14px; margin: 4px 0; }
     @media (max-width: 820px) { .frm-grid { grid-template-columns: 1fr; } }
   </style>
   <script src="data.js"></script>
@@ -134,7 +135,7 @@
       <div class="row r2e">
         <div class="card">
           <h2>Kelengkapan berkas</h2>
-          <p class="sub">Dari 78 formulir yang masuk</p>
+          <p class="sub" id="bkSub">Dari 78 formulir yang masuk</p>
           <div id="bk"></div>
         </div>
         <div class="card b">
@@ -169,7 +170,7 @@
       <div class="row r2e">
         <div class="card">
           <h2>Formulir pendaftaran baru</h2>
-          <p class="sub">Untuk calon murid yang mendaftar langsung. Data tersimpan ke spreadsheet.</p>
+          <p class="sub">Untuk calon murid yang mendaftar langsung. Data tersimpan ke database dan spreadsheet.</p>
 
           <form id="frmForm" class="frm-grid" autocomplete="off">
             <div class="frm-full">
@@ -253,16 +254,16 @@
 
   </main>
 
-  <!-- ASISTEN HERMES -->
+  <!-- ASISTEN AI -->
   <button class="chat-fab" id="cf" aria-label="Buka asisten">💬</button>
   <div class="chat-box" id="cb">
-    <div class="chat-head">Asisten PPDB (Hermes)</div>
+    <div class="chat-head">Asisten PPDB</div>
     <div class="chat-log" id="cl">
       <div class="msg a">Halo! Tanya saja soal PPDB, misalnya "tahap mana yang paling banyak hilang?"</div>
     </div>
     <form class="chat-form" id="cfm">
       <input id="ci" placeholder="Tulis pertanyaan..." autocomplete="off">
-      <button>Kirim</button>
+      <button id="ck">Kirim</button>
     </form>
   </div>
 
@@ -292,18 +293,18 @@
       return r.json();
     }
 
+    // Hitung berapa kali tiap isi kolom muncul, urut dari yang terbanyak
+    const hitungPer = (arr, kunci) => {
+      const m = {};
+      arr.forEach(p => { const k = String(p[kunci] || "").trim(); if (k) m[k] = (m[k] || 0) + 1; });
+      return Object.entries(m).sort((a, b) => b[1] - a[1]);
+    };
+
     let online = true;
     try {
       const [fn, pd] = await Promise.all([ambil("/api/funnel"), ambil("/api/pendaftar")]);
       D.funnel = fn.tahap.map(t => [t.nama, t.jumlah, ""]);
       D.pendaftar = pd;
-      const u = f => pd.filter(f).length;
-      D.usia = [
-        ["2–3 th", u(p => p.usia <= 3)],
-        ["4 th", u(p => p.usia === 4)],
-        ["5 th", u(p => p.usia === 5)],
-        ["6 th", u(p => p.usia >= 6)]
-      ];
     } catch (e) {
       online = false;
       console.error(e);
@@ -311,6 +312,28 @@
       $("offline").textContent =
         "Data dari server tidak bisa dimuat, jadi angka yang tampil masih data contoh. Muat ulang halaman. Kalau tetap begini, cek koneksi database di pengaturan server.";
       $("offline").style.display = "block";
+    }
+
+    // Kalau data database berhasil dimuat, grafik ikut dihitung dari database (bukan data contoh)
+    let tindak = null;
+    if (online) {
+      const pd = D.pendaftar;
+      const u = f => pd.filter(f).length;
+      D.usia = [
+        ["2–3 th", u(p => p.usia <= 3)],
+        ["4 th", u(p => p.usia === 4)],
+        ["5 th", u(p => p.usia === 5)],
+        ["6 th", u(p => p.usia >= 6)]
+      ];
+      D.wilayah = hitungPer(pd, "wilayah");
+      D.info = hitungPer(pd, "info");
+      D.kelas = D.kelas.map(k => ({ ...k, isi: u(p => p.kelas === k.n && p.tahap >= 3) }));
+      tindak = [
+        [u(p => p.tahap === 1) + " anak", "baru mengisi formulir, belum observasi"],
+        [u(p => p.tahap === 2) + " anak", "sudah observasi, menunggu keputusan"],
+        [u(p => p.tahap === 3) + " anak", "diterima, belum daftar ulang"]
+      ];
+      $("bkSub").textContent = "Contoh data (belum tersambung ke database)";
     }
 
     const F = D.funnel;
@@ -324,7 +347,7 @@
     $("gel").textContent = D.gelombang;
 
     // Kuota & kursi
-    $("sisa").innerHTML = (D.kuota - dt) + " <small>kursi tersisa dari " + D.kuota + "</small>";
+    $("sisa").innerHTML = Math.max(D.kuota - dt, 0) + " <small>kursi tersisa dari " + D.kuota + "</small>";
     $("seats").innerHTML = Array.from({ length: D.kuota }, (_, i) =>
       `<i class="${i < ulang ? "f" : i < dt ? "t" : ""}"></i>`
     ).join("");
@@ -332,20 +355,22 @@
     // Jadwal
     $("jad").innerHTML = D.jadwal.map(j => `
       <div class="jd">
-        <time>${j[0]}</time>
-        <div><b>${j[1]}</b><br><small>Pukul ${j[2]} WIB</small></div>
+        <time>${esc(j[0])}</time>
+        <div><b>${esc(j[1])}</b><br><small>Pukul ${esc(j[2])} WIB</small></div>
       </div>`).join("");
 
     // Tahapan
-    $("stp").innerHTML = F.slice(1).map(s => `<div class="step"><b>${s[1]}</b><span>${s[0]}</span></div>`).join("");
+    $("stp").innerHTML = F.slice(1).map(s => `<div class="step"><b>${s[1]}</b><span>${esc(s[0])}</span></div>`).join("");
 
-    // Batang progres
+    // Batang progres (isi dari database di-escape supaya aman)
     function hb(el, data, warna) {
-      $(el).innerHTML = data.map(x => `
-        <div class="hb ${warna}">
-          <div><span>${x[0]}</span><span>${x[1]}</span></div>
-          <div class="t"><i style="width:${Math.min(x[1] / tot * 100, 100)}%"></i></div>
-        </div>`).join("");
+      $(el).innerHTML = data.length
+        ? data.map(x => `
+          <div class="hb ${warna}">
+            <div><span>${esc(x[0])}</span><span>${x[1]}</span></div>
+            <div class="t"><i style="width:${Math.min(x[1] / tot * 100, 100)}%"></i></div>
+          </div>`).join("")
+        : '<p class="kosong">Belum ada data.</p>';
     }
     hb("usia", D.usia, "g");
     hb("wil", D.wilayah, "y");
@@ -355,17 +380,17 @@
     // Kuota per kelas
     $("kk").innerHTML = D.kelas.map(k => `
       <div class="hb g">
-        <div><span>${k.n} <small>(${k.usia})</small></span><span>${k.isi}/${k.kuota}</span></div>
+        <div><span>${esc(k.n)} <small>(${esc(k.usia)})</small></span><span>${k.isi}/${k.kuota}</span></div>
         <div class="t"><i style="width:${Math.min(k.isi / k.kuota * 100, 100)}%"></i></div>
       </div>`).join("");
 
     // Perlu ditindaklanjuti
-    $("tl").innerHTML = [
+    $("tl").innerHTML = (tindak || [
       ["9 formulir", "berkas belum lengkap"],
       ["8 anak", "masuk daftar tunggu"],
       ["6 anak", "menunggu jadwal observasi"],
       [(dt - ulang) + " anak", "diterima, belum daftar ulang"]
-    ].map(t => `<div class="jd"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
+    ]).map(t => `<div class="jd"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
 
     // Funnel
     const konv = F.map((f, i) => i === 0 ? 1 : f[1] / F[i - 1][1]);
@@ -374,15 +399,15 @@
 
     $("fn").innerHTML = F.map((f, i) => `
       <div class="fn" style="width:${100 - i * 9}%">
-        <span>T${i + 1} · ${f[0]}</span>
+        <span>T${i + 1} · ${esc(f[0])}</span>
         <span><b>${f[1]}</b><em>${i === 0 ? "100%" : pct(konv[i])}</em></span>
       </div>`).join("");
 
     $("ft").innerHTML =
       "<tr><th>Tahap</th><th>Jumlah</th><th>Rumus</th><th>Konversi</th><th>Tidak lanjut</th></tr>" +
       F.map((f, i) => i === 0
-        ? `<tr><td>${f[0]}</td><td>${f[1]}</td><td>–</td><td>100%</td><td>–</td></tr>`
-        : `<tr><td>${f[0]}</td><td>${f[1]}</td><td>${f[1]} ÷ ${F[i - 1][1]}</td><td><span class="tag">${pct(konv[i])}</span></td><td>${F[i - 1][1] - f[1]}</td></tr>`
+        ? `<tr><td>${esc(f[0])}</td><td>${f[1]}</td><td>–</td><td>100%</td><td>–</td></tr>`
+        : `<tr><td>${esc(f[0])}</td><td>${f[1]}</td><td>${f[1]} ÷ ${F[i - 1][1]}</td><td><span class="tag">${pct(konv[i])}</span></td><td>${F[i - 1][1] - f[1]}</td></tr>`
       ).join("") +
       `<tr><td><b>Yield akhir</b></td><td><b>${F[F.length - 1][1]}</b></td><td>${F[F.length - 1][1]} ÷ ${F[0][1]}</td><td><span class="tag n">${pct(yieldAkhir)}</span></td><td>–</td></tr>`;
 
@@ -392,9 +417,9 @@
     let hilang = 1;
     for (let i = 2; i < F.length; i++) if (F[i - 1][1] - F[i][1] > F[hilang - 1][1] - F[hilang][1]) hilang = i;
     $("fi").innerHTML = `
-      <div class="jd"><span>Konversi terendah: <b>${F[lemah - 1][0]} → ${F[lemah][0]}</b> (${pct(konv[lemah])}).</span></div>
-      <div class="jd"><span>Paling banyak yang tidak lanjut: <b>${F[hilang - 1][0]} → ${F[hilang][0]}</b> (${F[hilang - 1][1] - F[hilang][1]} orang).</span></div>
-      <div class="jd"><span>Dari ${F[0][1]} pengunjung, <b>${F[F.length - 1][1]}</b> menjadi murid. Kuota ${D.kuota}, sisa <b>${D.kuota - F[F.length - 1][1]}</b> kursi.</span></div>`;
+      <div class="jd"><span>Konversi terendah: <b>${esc(F[lemah - 1][0])} → ${esc(F[lemah][0])}</b> (${pct(konv[lemah])}).</span></div>
+      <div class="jd"><span>Paling banyak yang tidak lanjut: <b>${esc(F[hilang - 1][0])} → ${esc(F[hilang][0])}</b> (${F[hilang - 1][1] - F[hilang][1]} orang).</span></div>
+      <div class="jd"><span>Dari ${F[0][1]} pengunjung, <b>${F[F.length - 1][1]}</b> menjadi murid. Kuota ${D.kuota}, sisa <b>${Math.max(D.kuota - F[F.length - 1][1], 0)}</b> kursi.</span></div>`;
 
     // Biaya
     $("up").textContent = rp(D.uangPangkal);
@@ -541,7 +566,7 @@
     const awal = location.hash.slice(1);
     if (awal && $(awal) && $(awal).classList.contains("sec")) buka(awal);
 
-    // ====== CHAT HERMES ======
+    // ====== CHAT ASISTEN AI ======
     const riwayat = [];
     $("cf").onclick = () => $("cb").classList.toggle("on");
 
@@ -557,8 +582,9 @@
     $("cfm").onsubmit = async e => {
       e.preventDefault();
       const pesan = $("ci").value.trim();
-      if (!pesan) return;
+      if (!pesan || $("ck").disabled) return;
       $("ci").value = "";
+      $("ck").disabled = true;   // cegah kirim ganda selagi AI menjawab
       tambah(pesan, "u");
       const tunggu = tambah("Sedang berpikir...", "a");
       try {
@@ -571,9 +597,12 @@
         const data = await r.json();
         const jawab = data.jawaban || data.error || "Terjadi kesalahan.";
         tunggu.textContent = jawab;
-        riwayat.push({ role: "user", content: pesan }, { role: "assistant", content: jawab });
+        if (data.jawaban) riwayat.push({ role: "user", content: pesan }, { role: "assistant", content: jawab });
       } catch {
         tunggu.textContent = "Server tidak bisa dihubungi.";
+      } finally {
+        $("ck").disabled = false;
+        $("cl").scrollTop = $("cl").scrollHeight;
       }
     };
   </script>
