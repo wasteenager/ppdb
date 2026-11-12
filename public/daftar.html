@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pendaftaran · PAUD Mutiara Bunda 2</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="login">
+    <form class="card" id="f" style="max-width:560px">
+      <div class="brand" style="margin-bottom:18px">
+        <span class="logo">MB</span>
+        <div>
+          <b>PAUD Mutiara Bunda 2</b>
+          <small>Pendaftaran tahun ajaran 2027/2028</small>
+        </div>
+      </div>
+
+      <h2>Formulir pendaftaran awal</h2>
+      <p class="sub">Panitia akan menghubungi Anda lewat WhatsApp setelah formulir diterima.</p>
+
+      <label for="nama">Nama lengkap calon murid</label>
+      <input id="nama" name="nama" required maxlength="100">
+
+      <label for="jk">Jenis kelamin</label>
+      <select id="jk" name="jk" required>
+        <option value="">Pilih</option>
+        <option value="L">Laki-laki</option>
+        <option value="P">Perempuan</option>
+      </select>
+
+      <label for="usia">Usia (tahun)</label>
+      <select id="usia" name="usia" required>
+        <option value="">Pilih</option>
+        <option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+      </select>
+
+      <label for="kelas">Kelas yang dituju</label>
+      <select id="kelas" name="kelas" required>
+        <option value="">Pilih</option>
+        <option>Kelompok Bermain</option>
+        <option>TK A</option>
+        <option>TK B</option>
+      </select>
+
+      <label for="namaOrtu">Nama orang tua / wali</label>
+      <input id="namaOrtu" name="namaOrtu" required maxlength="100">
+
+      <label for="whatsapp">Nomor WhatsApp</label>
+      <input id="whatsapp" name="whatsapp" type="tel" required placeholder="08xxxxxxxxxx">
+
+      <label for="wilayah">Tempat tinggal</label>
+      <select id="wilayah" name="wilayah">
+        <option value="">Pilih</option>
+        <option>Kp. Melati</option>
+        <option>Kp. Mawar</option>
+        <option>Perumahan Griya Asri</option>
+        <option>Kp. Cempaka</option>
+        <option>Luar wilayah</option>
+      </select>
+
+      <label for="info">Tahu sekolah ini dari</label>
+      <select id="info" name="info">
+        <option value="">Pilih</option>
+        <option>Rekomendasi orang tua</option>
+        <option>Instagram sekolah</option>
+        <option>Grup WhatsApp warga</option>
+        <option>Spanduk depan sekolah</option>
+        <option>Google Maps</option>
+      </select>
+
+      <!-- kolom jebakan: manusia tidak melihatnya, bot biasanya mengisinya -->
+      <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true"
+             style="position:absolute;left:-9999px">
+
+      <div class="err" id="err"></div>
+      <button class="btn" type="submit">Kirim formulir</button>
+    </form>
+  </div>
+
+  <script>
+    var f = document.getElementById("f");
+    var err = document.getElementById("err");
+
+    // Catat satu kunjungan per sesi (untuk angka "Pengunjung website" di funnel)
+    try {
+      if (!sessionStorage.getItem("hit")) {
+        sessionStorage.setItem("hit", "1");
+        fetch("/api/kunjungan", { method: "POST", keepalive: true }).catch(function () {});
+      }
+    } catch (x) {}
+
+    f.onsubmit = async function (e) {
+      e.preventDefault();
+      err.style.display = "none";
+      var btn = f.querySelector(".btn");
+      btn.disabled = true;
+      btn.textContent = "Mengirim...";
+      try {
+        var r = await fetch("/api/pendaftar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.fromEntries(new FormData(f)))
+        });
+        var j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Formulir gagal dikirim");
+        f.innerHTML =
+          "<h2>Formulir sudah terkirim</h2>" +
+          '<p class="sub" style="margin-top:8px">Terima kasih. Nomor pendaftaran Anda <b>PB-' +
+          String(j.id).padStart(3, "0") + "</b>. Panitia akan menghubungi lewat WhatsApp.</p>";
+      } catch (ex) {
+        err.textContent = ex.message === "Failed to fetch" ? "Server tidak bisa dihubungi. Coba lagi sebentar." : ex.message;
+        err.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Kirim formulir";
+      }
+    };
+  </script>
+</body>
+</html>

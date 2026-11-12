@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Masuk · PPDB PAUD Mutiara Bunda 2</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="login">
+    <form class="card" id="f">
+      <div class="brand" style="margin-bottom:18px">
+        <span class="logo">MB</span>
+        <div>
+          <b>PAUD Mutiara Bunda 2</b>
+          <small>Panel panitia PPDB</small>
+        </div>
+      </div>
+
+      <h2>Masuk untuk panitia</h2>
+      <p class="sub">Kelola data calon murid tahun ajaran 2027/2028.</p>
+
+      <label for="email">Email panitia</label>
+      <input id="email" type="email" autocomplete="username" required>
+
+      <label for="sandi">Kata sandi</label>
+      <input id="sandi" type="password" autocomplete="current-password" required>
+
+      <div class="err" id="err"></div>
+      <button class="btn" type="submit" id="tombol">Masuk</button>
+    </form>
+  </div>
+
+  <script>
+    var form = document.getElementById("f");
+    var err = document.getElementById("err");
+    var tombol = document.getElementById("tombol");
+
+    // Kalau sudah masuk, langsung ke dashboard
+    fetch("/api/me").then(function (r) { if (r.ok) location.replace("dashboard.html"); }).catch(function () {});
+
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      err.style.display = "none";
+      tombol.disabled = true;
+      tombol.textContent = "Memeriksa...";
+
+      fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: document.getElementById("email").value,
+          password: document.getElementById("sandi").value
+        })
+      })
+        .then(function (r) {
+          return r.json().then(function (j) {
+            if (!r.ok) throw new Error(j.error || "Gagal masuk");
+            location.href = "dashboard.html";
+          });
+        })
+        .catch(function (ex) {
+          err.textContent = ex.message === "Failed to fetch"
+            ? "Server tidak bisa dihubungi. Coba lagi sebentar."
+            : ex.message;
+          err.style.display = "block";
+          tombol.disabled = false;
+          tombol.textContent = "Masuk";
+        });
+    };
+  </script>
+</body>
+</html>

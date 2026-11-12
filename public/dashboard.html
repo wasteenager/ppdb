@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PPDB · PAUD Mutiara Bunda 2</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* Tambahan khusus dashboard: formulir baru & tabel */
+    td a { color: #1f5683; font-weight: 700; text-decoration: none; }
+    td a:hover { text-decoration: underline; }
+    td.mut { color: var(--mut); }
+    .frm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    .frm-grid > div { min-width: 0; }
+    .frm-grid input, .frm-grid select { width: 100%; }
+    .frm-full { grid-column: 1 / -1; }
+    .frm-ok { display: none; }
+    .frm-ok .btn { margin-top: 10px; }
+    .frm-link { display: flex; gap: 8px; flex-wrap: wrap; }
+    .frm-link input { flex: 1; min-width: 0; }
+    .frm-link .btn { width: auto; margin-top: 0; padding: 11px 18px; }
+    @media (max-width: 820px) { .frm-grid { grid-template-columns: 1fr; } }
+  </style>
+  <script src="data.js"></script>
+</head>
+<body>
+
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <span class="logo">MB</span>
+        <div>
+          <b id="nm"></b>
+          <small id="th"></small>
+        </div>
+      </div>
+      <nav>
+        <button class="on" data-t="home">Beranda</button>
+        <button data-t="fun">Funnel</button>
+        <button data-t="mur">Calon murid</button>
+        <button data-t="ber">Berkas</button>
+        <button data-t="kls">Kelas & biaya</button>
+        <button data-t="frm">Formulir baru</button>
+        <a href="login.html" id="keluar">Keluar</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <div class="err" id="offline" style="margin-bottom:16px"></div>
+
+    <!-- BERANDA -->
+    <section class="sec on" id="home">
+      <div class="row r2">
+        <div class="card g">
+          <h2>Kuota murid baru</h2>
+          <p class="sub" id="gel"></p>
+          <div class="big" id="sisa"></div>
+          <div class="seats" id="seats"></div>
+          <div class="legend">
+            <span><b style="background:var(--grn)"></b>Sudah daftar ulang</span>
+            <span><b style="background:var(--yel)"></b>Diterima, belum daftar ulang</span>
+            <span><b style="background:#fff;border:2px dashed #9bcdb3"></b>Masih kosong</span>
+          </div>
+        </div>
+        <div class="card y">
+          <h2>Jadwal terdekat</h2>
+          <p class="sub">Kegiatan panitia</p>
+          <div id="jad"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px">
+        <h2>Tahapan pendaftaran</h2>
+        <p class="sub">Jumlah calon murid di tiap status</p>
+        <div class="steps" id="stp"></div>
+      </div>
+
+      <div class="row r3">
+        <div class="card"><h3>Usia calon murid</h3><div id="usia"></div></div>
+        <div class="card"><h3>Tempat tinggal</h3><div id="wil"></div></div>
+        <div class="card"><h3>Tahu sekolah dari</h3><div id="inf"></div></div>
+      </div>
+    </section>
+
+    <!-- FUNNEL -->
+    <section class="sec" id="fun">
+      <div class="card">
+        <div class="fhead">
+          <div>
+            <h2>Alur dari pengunjung sampai jadi murid</h2>
+            <p class="sub">Tiap tahap dibandingkan dengan tahap sebelumnya. Lebar batang hanya ilustrasi.</p>
+          </div>
+          <div class="yield">
+            <small>Yield akhir</small>
+            <b id="yld"></b>
+          </div>
+        </div>
+        <div id="fn"></div>
+      </div>
+
+      <div class="row r2e" style="margin-top:18px">
+        <div class="card">
+          <h2>Rincian perhitungan</h2>
+          <p class="sub">Konversi = jumlah tahap ini ÷ jumlah tahap sebelumnya</p>
+          <div style="overflow-x:auto"><table id="ft"></table></div>
+        </div>
+        <div class="card y">
+          <h2>Temuan</h2>
+          <p class="sub">Dihitung otomatis dari data</p>
+          <div id="fi"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CALON MURID -->
+    <section class="sec" id="mur">
+      <div class="card">
+        <h2>Daftar calon murid</h2>
+        <p class="sub" id="mSub"></p>
+        <div class="tools">
+          <input id="q" placeholder="Cari nama calon murid">
+          <select id="fs"></select>
+          <button class="mini" id="muat" type="button">Muat ulang data</button>
+        </div>
+        <div style="overflow-x:auto"><table id="tb"></table></div>
+      </div>
+    </section>
+
+    <!-- BERKAS -->
+    <section class="sec" id="ber">
+      <div class="row r2e">
+        <div class="card">
+          <h2>Kelengkapan berkas</h2>
+          <p class="sub">Dari 78 formulir yang masuk</p>
+          <div id="bk"></div>
+        </div>
+        <div class="card b">
+          <h2>Perlu ditindaklanjuti</h2>
+          <p class="sub">Orang tua yang perlu dihubungi</p>
+          <div id="tl"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KELAS & BIAYA -->
+    <section class="sec" id="kls">
+      <div class="row r2e">
+        <div class="card">
+          <h2>Kuota per kelas</h2>
+          <p class="sub">Murid diterima dibanding kuota</p>
+          <div id="kk"></div>
+        </div>
+        <div class="card y">
+          <h2>Biaya pendaftaran</h2>
+          <p class="sub">Dibayar saat daftar ulang</p>
+          <div class="big" id="up"></div>
+          <p class="sub" style="margin-top:6px">Uang pangkal, sekali bayar</p>
+          <div class="big" style="font-size:34px" id="sp"></div>
+          <p class="sub">SPP per bulan</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FORMULIR BARU -->
+    <section class="sec" id="frm">
+      <div class="row r2e">
+        <div class="card">
+          <h2>Formulir pendaftaran baru</h2>
+          <p class="sub">Untuk calon murid yang mendaftar langsung. Data tersimpan di database dan diteruskan ke spreadsheet.</p>
+
+          <form id="frmForm" class="frm-grid" autocomplete="off">
+            <div class="frm-full">
+              <label for="fNama">Nama lengkap calon murid</label>
+              <input id="fNama" name="nama" required maxlength="100">
+            </div>
+            <div>
+              <label for="fJk">Jenis kelamin</label>
+              <select id="fJk" name="jk" required>
+                <option value="">Pilih</option>
+                <option value="L">Laki-laki</option>
+                <option value="P">Perempuan</option>
+              </select>
+            </div>
+            <div>
+              <label for="fUsia">Usia (tahun)</label>
+              <select id="fUsia" name="usia" required>
+                <option value="">Pilih</option>
+                <option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+              </select>
+            </div>
+            <div class="frm-full">
+              <label for="fKelas">Kelas yang dituju</label>
+              <select id="fKelas" name="kelas" required>
+                <option value="">Pilih</option>
+                <option>Kelompok Bermain</option>
+                <option>TK A</option>
+                <option>TK B</option>
+              </select>
+            </div>
+            <div>
+              <label for="fOrtu">Nama orang tua / wali</label>
+              <input id="fOrtu" name="namaOrtu" required maxlength="100">
+            </div>
+            <div>
+              <label for="fWa">Nomor WhatsApp</label>
+              <input id="fWa" name="whatsapp" type="tel" required placeholder="08xxxxxxxxxx">
+            </div>
+            <div>
+              <label for="fWil">Tempat tinggal</label>
+              <select id="fWil" name="wilayah">
+                <option value="">Pilih</option>
+                <option>Kp. Melati</option>
+                <option>Kp. Mawar</option>
+                <option>Perumahan Griya Asri</option>
+                <option>Kp. Cempaka</option>
+                <option>Luar wilayah</option>
+              </select>
+            </div>
+            <div>
+              <label for="fInfo">Tahu sekolah ini dari</label>
+              <select id="fInfo" name="info">
+                <option value="">Pilih</option>
+                <option>Rekomendasi orang tua</option>
+                <option>Instagram sekolah</option>
+                <option>Grup WhatsApp warga</option>
+                <option>Spanduk depan sekolah</option>
+                <option>Google Maps</option>
+              </select>
+            </div>
+            <div class="frm-full">
+              <div class="err" id="frmErr"></div>
+              <button class="btn" type="submit">Kirim formulir</button>
+            </div>
+          </form>
+
+          <div class="frm-ok" id="frmOk"></div>
+        </div>
+
+        <div class="card y">
+          <h2>Formulir untuk warga</h2>
+          <p class="sub">Warga bisa mengisi sendiri lewat tautan ini. Salin lalu kirim lewat WhatsApp.</p>
+          <div class="frm-link">
+            <input id="frmLink" readonly>
+            <button class="btn" id="frmSalin" type="button">Salin tautan</button>
+          </div>
+          <p class="sub" id="frmCatatan" style="margin-top:12px"></p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ASISTEN HERMES -->
+  <button class="chat-fab" id="cf" aria-label="Buka asisten">💬</button>
+  <div class="chat-box" id="cb">
+    <div class="chat-head">Asisten PPDB (Hermes)</div>
+    <div class="chat-log" id="cl">
+      <div class="msg a">Halo! Tanya saja soal PPDB, misalnya "tahap mana yang paling banyak hilang?"</div>
+    </div>
+    <form class="chat-form" id="cfm">
+      <input id="ci" placeholder="Tulis pertanyaan..." autocomplete="off">
+      <button>Kirim</button>
+    </form>
+  </div>
+
+  <script type="module">
+    const $ = id => document.getElementById(id);
+    const D = DATA;
+    const rp = n => "Rp " + n.toLocaleString("id-ID");
+    const sum = a => a.reduce((s, x) => s + x[1], 0);
+    const pct = x => isFinite(x) ? (x * 100).toFixed(1).replace(".", ",") + "%" : "–";
+
+    // Pengaman: ubah karakter khusus HTML supaya isi formulir tidak bisa merusak halaman
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    $("keluar").onclick = e => {
+      e.preventDefault();
+      fetch("/api/logout", { method: "POST" }).finally(() => location.href = "login.html");
+    };
+
+    // ====== AMBIL DATA DARI BACKEND (database) ======
+    const NAMA_TAHAP = { 1: "Mengisi formulir", 2: "Observasi / wawancara", 3: "Diterima", 4: "Sudah daftar ulang" };
+
+    async function ambil(url, opsi) {
+      const r = await fetch(url, opsi);
+      if (r.status === 401) { location.replace("login.html"); throw new Error("belum masuk"); }
+      if (!r.ok) throw new Error(url + " status " + r.status);
+      return r.json();
+    }
+
+    let online = true;
+    try {
+      const [fn, pd] = await Promise.all([ambil("/api/funnel"), ambil("/api/pendaftar")]);
+      D.funnel = fn.tahap.map(t => [t.nama, t.jumlah, ""]);
+      D.pendaftar = pd;
+      const u = f => pd.filter(f).length;
+      D.usia = [
+        ["2–3 th", u(p => p.usia <= 3)],
+        ["4 th", u(p => p.usia === 4)],
+        ["5 th", u(p => p.usia === 5)],
+        ["6 th", u(p => p.usia >= 6)]
+      ];
+    } catch (e) {
+      online = false;
+      console.error(e);
+      D.pendaftar = [];
+      $("offline").textContent =
+        "Data dari server tidak bisa dimuat, jadi angka yang tampil masih data contoh. Muat ulang halaman. Kalau tetap begini, cek koneksi database di pengaturan server.";
+      $("offline").style.display = "block";
+    }
+
+    const F = D.funnel;
+    const tot = online ? Math.max(D.pendaftar.length, 1) : sum(D.status);
+    const dt = F[3][1];              // jumlah diterima
+    const ulang = F[4][1];           // sudah daftar ulang
+
+    // Header
+    $("nm").textContent = D.sekolah;
+    $("th").textContent = "PPDB tahun ajaran " + D.tahunAjaran;
+    $("gel").textContent = D.gelombang;
+
+    // Kuota & kursi
+    $("sisa").innerHTML = (D.kuota - dt) + " <small>kursi tersisa dari " + D.kuota + "</small>";
+    $("seats").innerHTML = Array.from({ length: D.kuota }, (_, i) =>
+      `<i class="${i < ulang ? "f" : i < dt ? "t" : ""}"></i>`
+    ).join("");
+
+    // Jadwal
+    $("jad").innerHTML = D.jadwal.map(j => `
+      <div class="jd">
+        <time>${j[0]}</time>
+        <div><b>${j[1]}</b><br><small>Pukul ${j[2]} WIB</small></div>
+      </div>`).join("");
+
+    // Tahapan
+    $("stp").innerHTML = F.slice(1).map(s => `<div class="step"><b>${s[1]}</b><span>${s[0]}</span></div>`).join("");
+
+    // Batang progres
+    function hb(el, data, warna) {
+      $(el).innerHTML = data.map(x => `
+        <div class="hb ${warna}">
+          <div><span>${x[0]}</span><span>${x[1]}</span></div>
+          <div class="t"><i style="width:${Math.min(x[1] / tot * 100, 100)}%"></i></div>
+        </div>`).join("");
+    }
+    hb("usia", D.usia, "g");
+    hb("wil", D.wilayah, "y");
+    hb("inf", D.info, "");
+    hb("bk", D.berkas, "g");
+
+    // Kuota per kelas
+    $("kk").innerHTML = D.kelas.map(k => `
+      <div class="hb g">
+        <div><span>${k.n} <small>(${k.usia})</small></span><span>${k.isi}/${k.kuota}</span></div>
+        <div class="t"><i style="width:${Math.min(k.isi / k.kuota * 100, 100)}%"></i></div>
+      </div>`).join("");
+
+    // Perlu ditindaklanjuti
+    $("tl").innerHTML = [
+      ["9 formulir", "berkas belum lengkap"],
+      ["8 anak", "masuk daftar tunggu"],
+      ["6 anak", "menunggu jadwal observasi"],
+      [(dt - ulang) + " anak", "diterima, belum daftar ulang"]
+    ].map(t => `<div class="jd"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
+
+    // Funnel
+    const konv = F.map((f, i) => i === 0 ? 1 : f[1] / F[i - 1][1]);
+    const yieldAkhir = F[F.length - 1][1] / F[0][1];
+    $("yld").textContent = pct(yieldAkhir);
+
+    $("fn").innerHTML = F.map((f, i) => `
+      <div class="fn" style="width:${100 - i * 9}%">
+        <span>T${i + 1} · ${f[0]}</span>
+        <span><b>${f[1]}</b><em>${i === 0 ? "100%" : pct(konv[i])}</em></span>
+      </div>`).join("");
+
+    $("ft").innerHTML =
+      "<tr><th>Tahap</th><th>Jumlah</th><th>Rumus</th><th>Konversi</th><th>Tidak lanjut</th></tr>" +
+      F.map((f, i) => i === 0
+        ? `<tr><td>${f[0]}</td><td>${f[1]}</td><td>–</td><td>100%</td><td>–</td></tr>`
+        : `<tr><td>${f[0]}</td><td>${f[1]}</td><td>${f[1]} ÷ ${F[i - 1][1]}</td><td><span class="tag">${pct(konv[i])}</span></td><td>${F[i - 1][1] - f[1]}</td></tr>`
+      ).join("") +
+      `<tr><td><b>Yield akhir</b></td><td><b>${F[F.length - 1][1]}</b></td><td>${F[F.length - 1][1]} ÷ ${F[0][1]}</td><td><span class="tag n">${pct(yieldAkhir)}</span></td><td>–</td></tr>`;
+
+    // Temuan otomatis: tahap dengan konversi terendah & terbesar tahap yang hilang
+    let lemah = 1;
+    for (let i = 2; i < F.length; i++) if (konv[i] < konv[lemah]) lemah = i;
+    let hilang = 1;
+    for (let i = 2; i < F.length; i++) if (F[i - 1][1] - F[i][1] > F[hilang - 1][1] - F[hilang][1]) hilang = i;
+    $("fi").innerHTML = `
+      <div class="jd"><span>Konversi terendah: <b>${F[lemah - 1][0]} → ${F[lemah][0]}</b> (${pct(konv[lemah])}).</span></div>
+      <div class="jd"><span>Paling banyak yang tidak lanjut: <b>${F[hilang - 1][0]} → ${F[hilang][0]}</b> (${F[hilang - 1][1] - F[hilang][1]} orang).</span></div>
+      <div class="jd"><span>Dari ${F[0][1]} pengunjung, <b>${F[F.length - 1][1]}</b> menjadi murid. Kuota ${D.kuota}, sisa <b>${D.kuota - F[F.length - 1][1]}</b> kursi.</span></div>`;
+
+    // Biaya
+    $("up").textContent = rp(D.uangPangkal);
+    $("sp").textContent = rp(D.spp);
+
+    // ====== TABEL CALON MURID (dari database) ======
+    $("fs").innerHTML = "<option value=''>Semua status</option>" +
+      Object.values(NAMA_TAHAP).map(s => `<option>${s}</option>`).join("");
+
+    const kode = p => "PB-" + String(p.id).padStart(3, "0");
+    const warnaTahap = t => t === 1 ? "w" : t === 2 ? "n" : "";
+
+    function tgl(s) {   // waktu database (UTC) -> tanggal WIB
+      const d = new Date(s);
+      return isNaN(d) ? "–" : d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+    }
+
+    function linkWa(n) {   // 0812... -> https://wa.me/62812...
+      const d = String(n || "").replace(/\D/g, "");
+      if (!d) return "–";
+      const intl = d.startsWith("0") ? "62" + d.slice(1) : d;
+      return `<a href="https://wa.me/${intl}" target="_blank" rel="noopener">${esc(n)}</a>`;
+    }
+
+    function tabel() {
+      const q = $("q").value.toLowerCase();
+      const f = $("fs").value;
+      const daftar = D.pendaftar.filter(p =>
+        String(p.nama).toLowerCase().includes(q) && (!f || NAMA_TAHAP[p.tahap] === f));
+
+      $("mSub").textContent = online
+        ? `Menampilkan ${daftar.length} dari ${D.pendaftar.length} formulir di database`
+        : "Backend belum terhubung";
+
+      $("tb").innerHTML =
+        "<tr><th>No.</th><th>Nama</th><th>L/P</th><th>Usia</th><th>Kelas</th><th>Orang tua</th><th>WhatsApp</th><th>Didaftarkan</th><th>Status</th><th>Aksi</th></tr>" +
+        daftar.map(p => `
+          <tr>
+            <td>${kode(p)}</td>
+            <td>${esc(p.nama)}</td>
+            <td>${esc(p.jk)}</td>
+            <td>${esc(p.usia)} th</td>
+            <td>${esc(p.kelas)}</td>
+            <td class="${p.nama_ortu ? "" : "mut"}">${p.nama_ortu ? esc(p.nama_ortu) : "–"}</td>
+            <td>${linkWa(p.whatsapp)}</td>
+            <td class="mut">${tgl(p.dibuat)}</td>
+            <td><span class="tag ${warnaTahap(p.tahap)}">${NAMA_TAHAP[p.tahap]}</span></td>
+            <td>${p.tahap < 4 ? `<button class="mini" data-id="${p.id}" data-tahap="${p.tahap + 1}">Naikkan ke ${NAMA_TAHAP[p.tahap + 1]}</button>` : ""}</td>
+          </tr>`).join("");
+    }
+    $("q").oninput = tabel;
+    $("fs").onchange = tabel;
+    $("muat").onclick = () => location.reload();
+    tabel();
+
+    // Klik tombol "Naikkan" -> kirim ke backend -> muat ulang halaman
+    $("tb").onclick = async e => {
+      const b = e.target.closest("button[data-id]");
+      if (!b) return;
+      b.disabled = true;
+      try {
+        await ambil("/api/pendaftar/" + b.dataset.id + "/tahap", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tahap: Number(b.dataset.tahap) })
+        });
+        location.reload();
+      } catch (err) {
+        alert("Gagal mengubah tahap");
+        b.disabled = false;
+      }
+    };
+
+    // ====== FORMULIR BARU ======
+    const link = location.origin + "/daftar.html";
+    $("frmLink").value = link;
+    if (/localhost|127\.0\.0\.1/.test(location.hostname)) {
+      $("frmCatatan").textContent =
+        "Catatan: tautan localhost hanya bisa dibuka di komputer ini. Agar warga bisa membukanya, website harus di-hosting dulu.";
+    }
+    $("frmSalin").onclick = async e => {
+      const b = e.currentTarget;
+      try { await navigator.clipboard.writeText(link); }
+      catch { $("frmLink").select(); document.execCommand("copy"); }
+      b.textContent = "Tersalin!";
+      setTimeout(() => b.textContent = "Salin tautan", 1800);
+    };
+
+    const form = $("frmForm"), err = $("frmErr"), ok = $("frmOk"), kirim = form.querySelector(".btn");
+
+    form.onsubmit = async e => {
+      e.preventDefault();
+      err.style.display = "none";
+      kirim.disabled = true;
+      kirim.textContent = "Mengirim...";
+      try {
+        const r = await fetch("/api/pendaftar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.fromEntries(new FormData(form)))
+        });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Formulir gagal dikirim");
+        form.style.display = "none";
+        ok.innerHTML =
+          "<h3>Formulir terkirim</h3>" +
+          `<p class="sub">Nomor pendaftaran <b>PB-${String(j.id).padStart(3, "0")}</b>. Data tersimpan di database dan dikirim ke spreadsheet.</p>` +
+          '<button class="btn" type="button" id="frmLagi">Isi formulir lagi</button>' +
+          '<button class="btn" type="button" id="frmLihat" style="background:var(--ink)">Lihat di daftar calon murid</button>';
+        ok.style.display = "block";
+      } catch (ex) {
+        err.textContent = ex.message === "Failed to fetch"
+          ? "Server tidak bisa dihubungi. Pastikan npm start masih menyala dan halaman dibuka lewat http://localhost:3000."
+          : ex.message;
+        err.style.display = "block";
+        kirim.disabled = false;
+        kirim.textContent = "Kirim formulir";
+      }
+    };
+
+    ok.onclick = e => {
+      if (e.target.id === "frmLagi") {
+        form.reset();
+        ok.style.display = "none";
+        form.style.display = "grid";
+        kirim.disabled = false;
+        kirim.textContent = "Kirim formulir";
+      }
+      if (e.target.id === "frmLihat") {
+        history.replaceState(null, "", "#mur");
+        location.reload();
+      }
+    };
+
+    // ====== PINDAH MENU (ingat halaman terakhir lewat #hash) ======
+    function buka(id) {
+      document.querySelectorAll(".sec, nav button").forEach(x => x.classList.remove("on"));
+      $(id).classList.add("on");
+      const b = document.querySelector(`nav button[data-t="${id}"]`);
+      if (b) b.classList.add("on");
+      history.replaceState(null, "", "#" + id);
+    }
+    document.querySelectorAll("nav button").forEach(b => b.onclick = () => buka(b.dataset.t));
+    const awal = location.hash.slice(1);
+    if (awal && $(awal) && $(awal).classList.contains("sec")) buka(awal);
+
+    // ====== CHAT HERMES ======
+    const riwayat = [];
+    $("cf").onclick = () => $("cb").classList.toggle("on");
+
+    function tambah(teks, kelas) {
+      const d = document.createElement("div");
+      d.className = "msg " + kelas;
+      d.textContent = teks;   // textContent, bukan innerHTML, supaya aman
+      $("cl").appendChild(d);
+      $("cl").scrollTop = $("cl").scrollHeight;
+      return d;
+    }
+
+    $("cfm").onsubmit = async e => {
+      e.preventDefault();
+      const pesan = $("ci").value.trim();
+      if (!pesan) return;
+      $("ci").value = "";
+      tambah(pesan, "u");
+      const tunggu = tambah("Sedang berpikir...", "a");
+      try {
+        const r = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pesan, riwayat })
+        });
+        if (r.status === 401) { location.replace("login.html"); return; }
+        const data = await r.json();
+        const jawab = data.jawaban || data.error || "Terjadi kesalahan.";
+        tunggu.textContent = jawab;
+        riwayat.push({ role: "user", content: pesan }, { role: "assistant", content: jawab });
+      } catch {
+        tunggu.textContent = "Server tidak bisa dihubungi.";
+      }
+    };
+  </script>
+</body>
+</html>
