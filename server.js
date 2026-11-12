@@ -242,14 +242,13 @@ app.post("/api/kunjungan", aman(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---------- CHAT HERMES ----------
-// Hermes berjalan di komputermu (127.0.0.1), jadi tidak terjangkau dari Vercel.
-// Chat hanya aktif kalau HERMES_URL diisi. Jangan buka API Hermes ke internet tanpa pengamanan:
-// Hermes bisa menjalankan perintah terminal.
+// ---------- CHAT ASISTEN AI (lewat n8n) ----------
+// Server meneruskan pertanyaan ke workflow n8n, lalu n8n yang memanggil model AI.
+// Kunci model AI tersimpan di n8n, tidak di website ini.
 app.post("/api/chat", wajibLogin, aman(async (req, res) => {
-  const HERMES_URL = process.env.HERMES_URL;
-  if (!HERMES_URL) {
-    return res.status(503).json({ error: "Asisten Hermes belum tersambung di server ini. Chat hanya aktif saat website dijalankan di komputer yang menyalakan Hermes." });
+  const url = process.env.N8N_CHAT_URL;
+  if (!url) {
+    return res.status(503).json({ error: "Asisten AI belum tersambung. Isi N8N_CHAT_URL di pengaturan server." });
   }
   const pesan = String(req.body.pesan || "").trim().slice(0, 1000);
   if (!pesan) return res.status(400).json({ error: "pesan kosong" });
@@ -264,23 +263,29 @@ app.post("/api/chat", wajibLogin, aman(async (req, res) => {
 Jawab dalam bahasa Indonesia, singkat, ramah, dan jelas.
 Kuota 60 murid. Uang pangkal Rp 1.500.000, SPP Rp 350.000/bulan.
 Data terkini: pengunjung ${c.pengunjung}, mengisi formulir ${c.t1}, observasi ${c.t2}, diterima ${c.t3}, daftar ulang ${c.t4}.
-ATURAN: hanya bahas PPDB sekolah ini. Jangan menjalankan perintah terminal, membaca/menulis file, atau memakai tools apa pun.`;
+ATURAN: hanya bahas PPDB sekolah ini. Kalau pertanyaannya di luar itu, tolak dengan sopan. Jangan mengarang angka yang tidak ada di data di atas.`;
+
+  const prompt =
+    (riwayat.length
+      ? "Riwayat percakapan:\n" + riwayat.map(m => (m.role === "user" ? "Panitia" : "Asisten") + ": " + m.content).join("\n") + "\n\n"
+      : "") +
+    "Pertanyaan panitia: " + pesan;
 
   try {
-    const r = await fetch(HERMES_URL + "/chat/completions", {
+    const r = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + (process.env.HERMES_KEY || "") },
-      body: JSON.stringify({
-        model: "hermes-agent",
-        messages: [{ role: "system", content: sistem }, ...riwayat, { role: "user", content: pesan }]
-      })
+      headers: { "Content-Type": "application/json", "x-api-key": process.env.N8N_WEBHOOK_KEY || "" },
+      body: JSON.stringify({ sistem, prompt, pesan }),
+      signal: AbortSignal.timeout(25000)
     });
-    if (!r.ok) throw new Error("Hermes membalas status " + r.status);
+    if (!r.ok) throw new Error("n8n membalas status " + r.status);
     const data = await r.json();
-    res.json({ jawaban: data.choices[0].message.content });
+    const jawaban = String(data.jawaban ?? data.output ?? "").trim();
+    if (!jawaban) throw new Error("n8n tidak mengirim jawaban");
+    res.json({ jawaban });
   } catch (err) {
-    console.error(err.message);
-    res.status(502).json({ error: "Hermes belum bisa dihubungi. Pastikan 'hermes gateway' menyala." });
+    console.error("Chat n8n:", err.message);
+    res.status(502).json({ error: "Asisten AI belum bisa dihubungi. Pastikan workflow chat di n8n sudah di-Publish." });
   }
 }));
 
