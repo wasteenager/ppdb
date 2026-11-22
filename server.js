@@ -153,7 +153,7 @@ Biaya: uang pangkal Rp 1.500.000, SPP Rp 350.000 per bulan.
 Alur: isi formulir online di website, cek email konfirmasi, kunjungan dan observasi ke sekolah, serahkan berkas, daftar ulang.
 Berkas: fotokopi akta kelahiran, Kartu Keluarga, KTP orang tua, pas foto 3x4, kartu imunisasi (jika ada).
 Jam belajar: Senin-Jumat pagi (sekitar 08.00-11.30, tergantung kelas).
-Kontak panitia: WhatsApp ${process.env.WA_SEKOLAH || "0812-3456-7890"}.
+Kontak panitia: WhatsApp ${process.env.WA_SEKOLAH || "0857-8225-4383"}.
 `;
 
 const batasChat = new Map();
