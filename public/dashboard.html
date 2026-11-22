@@ -210,6 +210,10 @@
               <input id="fWa" name="whatsapp" type="tel" required placeholder="08xxxxxxxxxx">
             </div>
             <div>
+              <label for="fEmail">Email orang tua</label>
+              <input id="fEmail" name="email" type="email" maxlength="150" placeholder="nama@email.com">
+            </div>
+            <div>
               <label for="fWil">Tempat tinggal</label>
               <select id="fWil" name="wilayah">
                 <option value="">Pilih</option>
@@ -455,7 +459,7 @@
         : "Backend belum terhubung";
 
       $("tb").innerHTML =
-        "<tr><th>No.</th><th>Nama</th><th>L/P</th><th>Usia</th><th>Kelas</th><th>Orang tua</th><th>WhatsApp</th><th>Didaftarkan</th><th>Status</th><th>Aksi</th></tr>" +
+        "<tr><th>No.</th><th>Nama</th><th>L/P</th><th>Usia</th><th>Kelas</th><th>Orang tua</th><th>WhatsApp</th><th>Email</th><th>Didaftarkan</th><th>Status</th><th>Aksi</th></tr>" +
         daftar.map(p => `
           <tr>
             <td>${kode(p)}</td>
@@ -465,6 +469,7 @@
             <td>${esc(p.kelas)}</td>
             <td class="${p.nama_ortu ? "" : "mut"}">${p.nama_ortu ? esc(p.nama_ortu) : "–"}</td>
             <td>${linkWa(p.whatsapp)}</td>
+            <td class="${p.email ? "" : "mut"}">${p.email ? esc(p.email) : "–"}</td>
             <td class="mut">${tgl(p.dibuat)}</td>
             <td><span class="tag ${warnaTahap(p.tahap)}">${NAMA_TAHAP[p.tahap]}</span></td>
             <td>${p.tahap < 4 ? `<button class="mini" data-id="${p.id}" data-tahap="${p.tahap + 1}">Naikkan ke ${NAMA_TAHAP[p.tahap + 1]}</button>` : ""}</td>
