@@ -51,6 +51,9 @@
       <label for="whatsapp">Nomor WhatsApp</label>
       <input id="whatsapp" name="whatsapp" type="tel" required placeholder="08xxxxxxxxxx">
 
+      <label for="email">Email orang tua</label>
+      <input id="email" name="email" type="email" maxlength="150" placeholder="nama@email.com" autocomplete="email">
+
       <label for="wilayah">Tempat tinggal</label>
       <select id="wilayah" name="wilayah">
         <option value="">Pilih</option>
@@ -109,7 +112,7 @@
         f.innerHTML =
           "<h2>Formulir sudah terkirim</h2>" +
           '<p class="sub" style="margin-top:8px">Terima kasih. Nomor pendaftaran Anda <b>PB-' +
-          String(j.id).padStart(3, "0") + "</b>. Panitia akan menghubungi lewat WhatsApp.</p>";
+          String(j.id).padStart(3, "0") + "</b>. Panitia akan menghubungi lewat WhatsApp. Email konfirmasi dikirim ke alamat yang Anda isi (cek folder spam jika belum masuk).</p>";
       } catch (ex) {
         err.textContent = ex.message === "Failed to fetch" ? "Server tidak bisa dihubungi. Coba lagi sebentar." : ex.message;
         err.style.display = "block";
