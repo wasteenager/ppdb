@@ -12,6 +12,23 @@ app.use(express.json({ limit: "50kb" }));
 // Di Vercel, folder public/ otomatis disajikan oleh Vercel sendiri.
 app.use(express.static(path.join(__dirname, "public")));
 
+// ---------- CORS: hanya untuk endpoint publik (website pendaftaran di domain lain) ----------
+// Isi ALLOWED_ORIGINS dengan alamat website pendaftaran, pisahkan dengan koma.
+// Contoh: https://ppdb-mutiarabunda.vercel.app,https://ppdb.mutiarabunda.sch.id
+// Endpoint admin (login, daftar pendaftar, funnel) tidak pernah dibuka untuk domain lain.
+const ORIGIN_BOLEH = (process.env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim().replace(/\/$/, "")).filter(Boolean);
+app.use(["/api/pendaftar", "/api/kunjungan"], (req, res, next) => {
+  const o = req.headers.origin;
+  if (o && ORIGIN_BOLEH.includes(o)) {
+    res.setHeader("Access-Control-Allow-Origin", o);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
 // ---------- DATABASE (Postgres / Neon) ----------
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -40,6 +57,7 @@ function siapkan() {
           info TEXT NOT NULL DEFAULT '',
           dibuat TIMESTAMPTZ NOT NULL DEFAULT now()
         )`);
+      await q(`ALTER TABLE pendaftar ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT ''`);
       await q(`CREATE TABLE IF NOT EXISTS pengaturan (kunci TEXT PRIMARY KEY, nilai INTEGER NOT NULL)`);
       await q(`INSERT INTO pengaturan (kunci, nilai) VALUES ('pengunjung', 0) ON CONFLICT (kunci) DO NOTHING`);
 
@@ -201,6 +219,8 @@ app.post("/api/pendaftar", aman(async (req, res) => {
   const t = k => String(b[k] ?? "").trim().slice(0, 150);
   const nama = t("nama"), jk = t("jk"), kelas = t("kelas"), usia = Number(b.usia);
   const namaOrtu = t("namaOrtu"), whatsapp = t("whatsapp"), wilayah = t("wilayah"), info = t("info");
+  const email = t("email").toLowerCase(), alamat = t("alamat");
+  const catatan = String(b.catatan ?? "").trim().slice(0, 500);
 
   if (!nama || !namaOrtu || !whatsapp)
     return res.status(400).json({ error: "Nama anak, nama orang tua, dan nomor WhatsApp wajib diisi" });
@@ -212,18 +232,20 @@ app.post("/api/pendaftar", aman(async (req, res) => {
     return res.status(400).json({ error: "Usia harus 2 sampai 6 tahun" });
   if (!/^[0-9+\- ]{8,20}$/.test(whatsapp))
     return res.status(400).json({ error: "Nomor WhatsApp tidak valid" });
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return res.status(400).json({ error: "Alamat email tidak valid" });
 
   const { rows } = await q(
-    `INSERT INTO pendaftar (nama, jk, usia, kelas, nama_ortu, whatsapp, wilayah, info)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [nama, jk, usia, kelas, namaOrtu, whatsapp, wilayah, info]
+    `INSERT INTO pendaftar (nama, jk, usia, kelas, nama_ortu, whatsapp, wilayah, info, email)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    [nama, jk, usia, kelas, namaOrtu, whatsapp, wilayah, info, email]
   );
   const id = rows[0].id;
 
   await kirimKeN8n({
     waktu: new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
     id: "PB-" + String(id).padStart(3, "0"),
-    nama, jk, usia, kelas, namaOrtu, whatsapp, wilayah, info
+    nama, jk, usia, kelas, namaOrtu, whatsapp, email, wilayah, info, alamat, catatan
   });
   res.status(201).json({ id });
 }));
