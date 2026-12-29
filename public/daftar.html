@@ -74,7 +74,6 @@
         <option>Google Maps</option>
       </select>
 
-      <!-- kolom jebakan: manusia tidak melihatnya, bot biasanya mengisinya -->
       <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true"
              style="position:absolute;left:-9999px">
 
@@ -87,7 +86,6 @@
     var f = document.getElementById("f");
     var err = document.getElementById("err");
 
-    // Catat satu kunjungan per sesi (untuk angka "Pengunjung website" di funnel)
     try {
       if (!sessionStorage.getItem("hit")) {
         sessionStorage.setItem("hit", "1");
