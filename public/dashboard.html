@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="style.css">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffd96b%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9f43%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill=%22url(%23g)%22 d=%22M32 0A32 32 0 0 1 64 32A32 32 0 0 1 32 64H19A19 19 0 0 1 0 45V32A32 32 0 0 1 32 0Z%22/%3E%3Ctext x=%2232%22 y=%2243%22 text-anchor=%22middle%22 font-family=%22Arial,Helvetica,sans-serif%22 font-weight=%22800%22 font-size=%2228%22 fill=%22%2316334d%22%3EMB%3C/text%3E%3C/svg%3E">
   <style>
-    /* Tambahan khusus dashboard: formulir baru & tabel */
     td a { color: #1f5683; font-weight: 700; text-decoration: none; }
     td a:hover { text-decoration: underline; }
     td.mut { color: var(--mut); }
@@ -52,7 +51,6 @@
 
     <div class="err" id="offline" style="margin-bottom:16px"></div>
 
-    <!-- BERANDA -->
     <section class="sec on" id="home">
       <div class="row r2">
         <div class="card g">
@@ -86,7 +84,6 @@
       </div>
     </section>
 
-    <!-- FUNNEL -->
     <section class="sec" id="fun">
       <div class="card">
         <div class="fhead">
@@ -116,7 +113,6 @@
       </div>
     </section>
 
-    <!-- CALON MURID -->
     <section class="sec" id="mur">
       <div class="card">
         <h2>Daftar calon murid</h2>
@@ -130,7 +126,6 @@
       </div>
     </section>
 
-    <!-- BERKAS -->
     <section class="sec" id="ber">
       <div class="row r2e">
         <div class="card">
@@ -146,7 +141,6 @@
       </div>
     </section>
 
-    <!-- KELAS & BIAYA -->
     <section class="sec" id="kls">
       <div class="row r2e">
         <div class="card">
@@ -165,7 +159,6 @@
       </div>
     </section>
 
-    <!-- FORMULIR BARU -->
     <section class="sec" id="frm">
       <div class="row r2e">
         <div class="card">
@@ -258,7 +251,6 @@
 
   </main>
 
-  <!-- ASISTEN AI -->
   <button class="chat-fab" id="cf" aria-label="Buka asisten">💬</button>
   <div class="chat-box" id="cb">
     <div class="chat-head">Asisten PPDB</div>
@@ -278,7 +270,6 @@
     const sum = a => a.reduce((s, x) => s + x[1], 0);
     const pct = x => isFinite(x) ? (x * 100).toFixed(1).replace(".", ",") + "%" : "–";
 
-    // Pengaman: ubah karakter khusus HTML supaya isi formulir tidak bisa merusak halaman
     const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -287,7 +278,6 @@
       fetch("/api/logout", { method: "POST" }).finally(() => location.href = "login.html");
     };
 
-    // ====== AMBIL DATA DARI BACKEND (database) ======
     const NAMA_TAHAP = { 1: "Mengisi formulir", 2: "Observasi / wawancara", 3: "Diterima", 4: "Sudah daftar ulang" };
 
     async function ambil(url, opsi) {
@@ -296,8 +286,7 @@
       if (!r.ok) throw new Error(url + " status " + r.status);
       return r.json();
     }
-
-    // Hitung berapa kali tiap isi kolom muncul, urut dari yang terbanyak
+    
     const hitungPer = (arr, kunci) => {
       const m = {};
       arr.forEach(p => { const k = String(p[kunci] || "").trim(); if (k) m[k] = (m[k] || 0) + 1; });
@@ -318,7 +307,6 @@
       $("offline").style.display = "block";
     }
 
-    // Kalau data database berhasil dimuat, grafik ikut dihitung dari database (bukan data contoh)
     let tindak = null;
     if (online) {
       const pd = D.pendaftar;
@@ -342,31 +330,26 @@
 
     const F = D.funnel;
     const tot = online ? Math.max(D.pendaftar.length, 1) : sum(D.status);
-    const dt = F[3][1];              // jumlah diterima
-    const ulang = F[4][1];           // sudah daftar ulang
+    const dt = F[3][1];
+    const ulang = F[4][1];           
 
-    // Header
     $("nm").textContent = D.sekolah;
     $("th").textContent = "PPDB tahun ajaran " + D.tahunAjaran;
     $("gel").textContent = D.gelombang;
 
-    // Kuota & kursi
     $("sisa").innerHTML = Math.max(D.kuota - dt, 0) + " <small>kursi tersisa dari " + D.kuota + "</small>";
     $("seats").innerHTML = Array.from({ length: D.kuota }, (_, i) =>
       `<i class="${i < ulang ? "f" : i < dt ? "t" : ""}"></i>`
     ).join("");
 
-    // Jadwal
     $("jad").innerHTML = D.jadwal.map(j => `
       <div class="jd">
         <time>${esc(j[0])}</time>
         <div><b>${esc(j[1])}</b><br><small>Pukul ${esc(j[2])} WIB</small></div>
       </div>`).join("");
 
-    // Tahapan
     $("stp").innerHTML = F.slice(1).map(s => `<div class="step"><b>${s[1]}</b><span>${esc(s[0])}</span></div>`).join("");
 
-    // Batang progres (isi dari database di-escape supaya aman)
     function hb(el, data, warna) {
       $(el).innerHTML = data.length
         ? data.map(x => `
@@ -381,14 +364,12 @@
     hb("inf", D.info, "");
     hb("bk", D.berkas, "g");
 
-    // Kuota per kelas
     $("kk").innerHTML = D.kelas.map(k => `
       <div class="hb g">
         <div><span>${esc(k.n)} <small>(${esc(k.usia)})</small></span><span>${k.isi}/${k.kuota}</span></div>
         <div class="t"><i style="width:${Math.min(k.isi / k.kuota * 100, 100)}%"></i></div>
       </div>`).join("");
 
-    // Perlu ditindaklanjuti
     $("tl").innerHTML = (tindak || [
       ["9 formulir", "berkas belum lengkap"],
       ["8 anak", "masuk daftar tunggu"],
@@ -396,7 +377,6 @@
       [(dt - ulang) + " anak", "diterima, belum daftar ulang"]
     ]).map(t => `<div class="jd"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
 
-    // Funnel
     const konv = F.map((f, i) => i === 0 ? 1 : f[1] / F[i - 1][1]);
     const yieldAkhir = F[F.length - 1][1] / F[0][1];
     $("yld").textContent = pct(yieldAkhir);
@@ -415,7 +395,6 @@
       ).join("") +
       `<tr><td><b>Yield akhir</b></td><td><b>${F[F.length - 1][1]}</b></td><td>${F[F.length - 1][1]} ÷ ${F[0][1]}</td><td><span class="tag n">${pct(yieldAkhir)}</span></td><td>–</td></tr>`;
 
-    // Temuan otomatis: tahap dengan konversi terendah & terbesar tahap yang hilang
     let lemah = 1;
     for (let i = 2; i < F.length; i++) if (konv[i] < konv[lemah]) lemah = i;
     let hilang = 1;
@@ -425,23 +404,21 @@
       <div class="jd"><span>Paling banyak yang tidak lanjut: <b>${esc(F[hilang - 1][0])} → ${esc(F[hilang][0])}</b> (${F[hilang - 1][1] - F[hilang][1]} orang).</span></div>
       <div class="jd"><span>Dari ${F[0][1]} pengunjung, <b>${F[F.length - 1][1]}</b> menjadi murid. Kuota ${D.kuota}, sisa <b>${Math.max(D.kuota - F[F.length - 1][1], 0)}</b> kursi.</span></div>`;
 
-    // Biaya
     $("up").textContent = rp(D.uangPangkal);
     $("sp").textContent = rp(D.spp);
 
-    // ====== TABEL CALON MURID (dari database) ======
     $("fs").innerHTML = "<option value=''>Semua status</option>" +
       Object.values(NAMA_TAHAP).map(s => `<option>${s}</option>`).join("");
 
     const kode = p => "PB-" + String(p.id).padStart(3, "0");
     const warnaTahap = t => t === 1 ? "w" : t === 2 ? "n" : "";
 
-    function tgl(s) {   // waktu database (UTC) -> tanggal WIB
+    function tgl(s) {   
       const d = new Date(s);
       return isNaN(d) ? "–" : d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
     }
 
-    function linkWa(n) {   // 0812... -> https://wa.me/62812...
+    function linkWa(n) {   
       const d = String(n || "").replace(/\D/g, "");
       if (!d) return "–";
       const intl = d.startsWith("0") ? "62" + d.slice(1) : d;
@@ -480,7 +457,6 @@
     $("muat").onclick = () => location.reload();
     tabel();
 
-    // Klik tombol "Naikkan" -> kirim ke backend -> muat ulang halaman
     $("tb").onclick = async e => {
       const b = e.target.closest("button[data-id]");
       if (!b) return;
@@ -498,7 +474,6 @@
       }
     };
 
-    // ====== FORMULIR BARU ======
     const link = location.origin + "/daftar.html";
     $("frmLink").value = link;
     if (/localhost|127\.0\.0\.1/.test(location.hostname)) {
@@ -559,7 +534,6 @@
       }
     };
 
-    // ====== PINDAH MENU (ingat halaman terakhir lewat #hash) ======
     function buka(id) {
       document.querySelectorAll(".sec, nav button").forEach(x => x.classList.remove("on"));
       $(id).classList.add("on");
@@ -571,14 +545,13 @@
     const awal = location.hash.slice(1);
     if (awal && $(awal) && $(awal).classList.contains("sec")) buka(awal);
 
-    // ====== CHAT ASISTEN AI ======
     const riwayat = [];
     $("cf").onclick = () => $("cb").classList.toggle("on");
 
     function tambah(teks, kelas) {
       const d = document.createElement("div");
       d.className = "msg " + kelas;
-      d.textContent = teks;   // textContent, bukan innerHTML, supaya aman
+      d.textContent = teks;   
       $("cl").appendChild(d);
       $("cl").scrollTop = $("cl").scrollHeight;
       return d;
@@ -589,7 +562,7 @@
       const pesan = $("ci").value.trim();
       if (!pesan || $("ck").disabled) return;
       $("ci").value = "";
-      $("ck").disabled = true;   // cegah kirim ganda selagi AI menjawab
+      $("ck").disabled = true;   
       tambah(pesan, "u");
       const tunggu = tambah("Sedang berpikir...", "a");
       try {
