@@ -1,9 +1,3 @@
-/* =====================================================================
-   PPDB PAUD Mutiara Bunda 2 — tampilan baru
-   Huruf: Baloo 2 (judul & angka), Nunito (isi)
-   Nama class sama seperti sebelumnya, jadi HTML & JS tidak perlu diubah.
-   ===================================================================== */
-
 @import url("https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap");
 
 :root {
@@ -60,7 +54,6 @@ h1, h2, h3, p {
   padding: 0 20px;
 }
 
-/* ---------- Header ---------- */
 header {
   position: sticky;
   top: 0;
@@ -160,7 +153,6 @@ main {
   padding: 18px 0 60px;
 }
 
-/* ---------- Tata letak ---------- */
 .sec {
   display: none;
 }
@@ -179,7 +171,6 @@ main {
 .r3 { grid-template-columns: repeat(3, 1fr); }
 .r2e { grid-template-columns: 1fr 1fr; }
 
-/* ---------- Kartu ---------- */
 .card {
   background: var(--card);
   border-radius: 26px;
@@ -238,7 +229,6 @@ h3 {
   font-weight: 700;
 }
 
-/* ---------- Kursi ---------- */
 .seats {
   display: grid;
   grid-template-columns: repeat(20, 1fr);
@@ -282,7 +272,6 @@ h3 {
   margin-right: 5px;
 }
 
-/* ---------- Tahapan ---------- */
 .steps {
   display: flex;
   gap: 10px;
@@ -311,7 +300,6 @@ h3 {
   color: var(--mut);
 }
 
-/* ---------- Jadwal & daftar ---------- */
 .jd {
   display: flex;
   gap: 12px;
@@ -334,7 +322,6 @@ h3 {
   box-shadow: 0 2px 6px -2px rgba(22, 51, 77, .2);
 }
 
-/* ---------- Batang progres ---------- */
 .hb {
   margin: 10px 0;
 }
@@ -365,7 +352,6 @@ h3 {
 .hb.y .t i { background: linear-gradient(90deg, #ffd96b, #ff9f43); }
 .hb.p .t i { background: linear-gradient(90deg, #ffb3a3, #ff8f7a); }
 
-/* ---------- Form & tabel ---------- */
 .tools {
   display: flex;
   gap: 10px;
@@ -425,7 +411,6 @@ tr:hover td {
   background: rgba(91, 181, 240, .07);
 }
 
-/* ---------- Label status ---------- */
 .tag {
   padding: 3px 11px;
   border-radius: 99px;
@@ -440,7 +425,6 @@ tr:hover td {
 .tag.r { background: linear-gradient(135deg, #ffe3dd, #ffcfc5); color: #9a3d27; }
 .tag.n { background: linear-gradient(135deg, #e3f1fd, #cfe5fb); color: #1f5683; }
 
-/* ---------- Tombol ---------- */
 .btn {
   width: 100%;
   margin-top: 16px;
@@ -489,7 +473,6 @@ label {
   margin: 14px 0 5px;
 }
 
-/* ---------- Funnel ---------- */
 .fhead {
   display: flex;
   justify-content: space-between;
@@ -539,7 +522,6 @@ label {
 .fn:nth-child(3) { background: linear-gradient(90deg, #197a96, #1c8fb8); }
 .fn:nth-child(4) { background: linear-gradient(90deg, #2b6fc4, #3a8fe0); }
 
-/* tahap terakhir (daftar ulang) dibuat hangat sebagai "hasil akhir" */
 .fn:nth-child(5) {
   background: linear-gradient(90deg, #ffd96b, #ff9f43);
   color: var(--ink);
@@ -563,7 +545,6 @@ label {
   background: rgba(22, 51, 77, .12);
 }
 
-/* ---------- Halaman masuk ---------- */
 .login {
   position: relative;
   overflow: hidden;
@@ -648,7 +629,6 @@ label {
   background: linear-gradient(135deg, #ffe3dd, #ffcfc5);
 }
 
-/* ---------- Asisten Hermes (chat) ---------- */
 .chat-fab {
   position: fixed;
   right: 20px;
@@ -754,7 +734,6 @@ label {
   background: linear-gradient(135deg, #1f8a5c, #177e93);
 }
 
-/* ---------- Layar kecil ---------- */
 @media (max-width: 820px) {
   .r2, .r3, .r2e {
     grid-template-columns: 1fr;
