@@ -6,8 +6,6 @@ const DATA = {
   uangPangkal: 1500000,
   spp: 350000,
 
-  // FUNNEL PENDAFTARAN: [nama tahap, jumlah orang, keterangan]
-  // Urutannya harus dari tahap awal ke akhir. Konversi & yield dihitung otomatis.
   funnel: [
     ["Pengunjung website", 380, "Membuka halaman informasi PPDB"],
     ["Mengisi formulir", 78, "Mengirim formulir pendaftaran online"],
@@ -16,7 +14,6 @@ const DATA = {
     ["Daftar ulang", 44, "Membayar uang pangkal, resmi jadi murid"]
   ],
 
-  // [nama status, jumlah]
   status: [
     ["Diterima", 52],
     ["Daftar tunggu", 8],
@@ -64,7 +61,6 @@ const DATA = {
     ["Google Maps", 7]
   ],
 
-  // [tanggal, kegiatan, jam]
   jadwal: [
     ["Sen, 9 Nov", "Observasi calon murid TK B", "08.30"],
     ["Rab, 11 Nov", "Observasi calon murid TK A", "08.30"],
@@ -72,6 +68,5 @@ const DATA = {
     ["Sen, 30 Nov", "Penutupan gelombang 1", "15.00"]
   ],
 
-  // daftar calon murid sekarang dibaca dari database (butuh login)
   pendaftar: []
 };
