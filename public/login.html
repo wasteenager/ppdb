@@ -30,7 +30,6 @@
       <div class="err" id="err"></div>
       <button class="btn" type="submit" id="tombol">Masuk</button>
 
-      <!-- AKUN DEMO: hapus blok <p> ini kalau website dipakai sungguhan -->
       <p class="sub" style="text-align:center;margin:16px 0 0;font-size:13px">
         Password: <b>admin123</b>
       </p>
@@ -42,11 +41,8 @@
     var err = document.getElementById("err");
     var tombol = document.getElementById("tombol");
 
-    // Kalau sudah masuk, langsung ke dashboard
     fetch("/api/me").then(function (r) { if (r.ok) location.replace("dashboard.html"); }).catch(function () {});
 
-    // Link khusus: login.html#sandi=KATASANDI -> isi otomatis, masuk, lalu hapus dari kolom alamat.
-    // Bagian setelah tanda # tidak dikirim ke server dan tidak tertulis di kode halaman ini.
     var m = /[#&]sandi=([^&]*)/.exec(location.hash);
     if (m) {
       var sandi = "";
