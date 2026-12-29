@@ -8,14 +8,8 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "50kb" }));
 
-// Saat dijalankan lokal (npm start), file di folder public/ disajikan di sini.
-// Di Vercel, folder public/ otomatis disajikan oleh Vercel sendiri.
 app.use(express.static(path.join(__dirname, "public")));
 
-// ---------- CORS: hanya untuk endpoint publik (website pendaftaran di domain lain) ----------
-// Isi ALLOWED_ORIGINS dengan alamat website pendaftaran, pisahkan dengan koma.
-// Contoh: https://ppdb-mutiarabunda.vercel.app,https://ppdb.mutiarabunda.sch.id
-// Endpoint admin (login, daftar pendaftar, funnel) tidak pernah dibuka untuk domain lain.
 const ORIGIN_BOLEH = (process.env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim().replace(/\/$/, "")).filter(Boolean);
 app.use(["/api/pendaftar", "/api/kunjungan", "/api/chat-publik"], (req, res, next) => {
   const o = req.headers.origin;
@@ -29,7 +23,6 @@ app.use(["/api/pendaftar", "/api/kunjungan", "/api/chat-publik"], (req, res, nex
   next();
 });
 
-// ---------- DATABASE (Postgres / Neon) ----------
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 3,
@@ -61,7 +54,6 @@ function siapkan() {
       await q(`CREATE TABLE IF NOT EXISTS pengaturan (kunci TEXT PRIMARY KEY, nilai INTEGER NOT NULL)`);
       await q(`INSERT INTO pengaturan (kunci, nilai) VALUES ('pengunjung', 0) ON CONFLICT (kunci) DO NOTHING`);
 
-      // Data contoh (78 "Calon Murid") hanya dibuat kalau SEED_CONTOH=true dan tabel masih kosong
       if (process.env.SEED_CONTOH === "true") {
         const { rows } = await q("SELECT COUNT(*)::int AS c FROM pendaftar");
         if (rows[0].c === 0) {
@@ -83,9 +75,8 @@ function siapkan() {
 
 const aman = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-// ---------- LOGIN (dicek di server, bukan di browser) ----------
 const SECRET = process.env.SESSION_SECRET || (process.env.VERCEL ? "" : crypto.randomBytes(32).toString("hex"));
-const DURASI = 8 * 60 * 60 * 1000;   // sesi berlaku 8 jam
+const DURASI = 8 * 60 * 60 * 1000;  
 
 const sha = s => crypto.createHash("sha256").update(String(s)).digest();
 const sama = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
@@ -103,7 +94,7 @@ function sesiValid(req) {
     if (!crypto.timingSafeEqual(Buffer.from(ttd), Buffer.from(benar))) return false;
     return Number(isi) > Date.now();
   } catch {
-    return false;   // cookie rusak dianggap belum login
+    return false;   
   }
 }
 
@@ -125,7 +116,7 @@ app.post("/api/login", aman(async (req, res) => {
   const emailOk = sama(String(b.email || "").trim().toLowerCase(), process.env.ADMIN_EMAIL.trim().toLowerCase());
   const sandiOk = sama(b.password || "", process.env.ADMIN_PASSWORD);
   if (!(emailOk && sandiOk)) {
-    await new Promise(r => setTimeout(r, 700));   // memperlambat tebak-tebakan sandi
+    await new Promise(r => setTimeout(r, 700));   
     return res.status(401).json({ error: "Email atau kata sandi belum sesuai. Coba lagi." });
   }
   const isi = String(Date.now() + DURASI);
@@ -140,10 +131,6 @@ app.post("/api/logout", (req, res) => {
 
 app.get("/api/me", (req, res) => sesiValid(req) ? res.json({ ok: true }) : res.status(401).json({ error: "Belum masuk" }));
 
-// ---------- CHAT PUBLIK UNTUK ORANG TUA (website pendaftaran) ----------
-// Tanpa login, tapi: prompt dibuat di server (pengunjung tidak bisa mengubahnya), tidak ada data funnel/pendaftar,
-// dan dibatasi jumlah pertanyaan per alamat IP. Memakai workflow chat n8n yang sama dengan asisten panitia.
-// EDIT teks di bawah ini supaya sesuai kondisi sekolah. Chatbot hanya boleh menjawab dari teks ini.
 const INFO_SEKOLAH = `
 Nama sekolah: PAUD Mutiara Bunda (PPDB tahun ajaran 2027/2028).
 Program: Kelompok Bermain/Playgroup (usia 2-3 tahun), TK A (4-5 tahun), TK B (5-6 tahun).
@@ -206,7 +193,6 @@ ATURAN: Hanya bahas PAUD Mutiara Bunda dan pendaftarannya; tolak topik lain deng
   }
 }));
 
-// ---------- SIAPKAN DATABASE SEBELUM ENDPOINT DATA ----------
 app.use("/api", aman(async (req, res, next) => {
   try {
     await siapkan();
@@ -217,8 +203,6 @@ app.use("/api", aman(async (req, res, next) => {
   next();
 }));
 
-// ---------- n8n: simpan pendaftar ke spreadsheet ----------
-// Di Vercel, proses bisa dihentikan setelah respons dikirim, jadi n8n ditunggu dulu sebelum membalas.
 async function kirimKeN8n(data) {
   if (!process.env.N8N_WEBHOOK_URL) {
     return console.warn("N8N_WEBHOOK_URL belum diisi, data tidak dikirim ke n8n");
@@ -237,7 +221,6 @@ async function kirimKeN8n(data) {
   }
 }
 
-// ---------- ENDPOINT ----------
 app.get("/", (req, res) => res.redirect("/login.html"));
 
 async function hitungFunnel() {
@@ -251,11 +234,9 @@ async function hitungFunnel() {
   return rows[0];
 }
 
-// Funnel: jumlah per tahap, konversi dihitung di sini
 app.get("/api/funnel", wajibLogin, aman(async (req, res) => {
   const c = await hitungFunnel();
   const tahap = [
-    // pendaftar yang diinput panitia langsung tidak membuka website, jadi pengunjung tidak boleh lebih kecil dari pendaftar
     { nama: "Pengunjung website", jumlah: Math.max(c.pengunjung, c.t1) },
     { nama: "Mengisi formulir", jumlah: c.t1 },
     { nama: "Observasi / wawancara", jumlah: c.t2 },
@@ -268,7 +249,6 @@ app.get("/api/funnel", wajibLogin, aman(async (req, res) => {
   res.json({ tahap, yield: tahap[0].jumlah ? tahap[4].jumlah / tahap[0].jumlah : 0 });
 }));
 
-// Daftar pendaftar (opsional filter ?tahap=2)
 app.get("/api/pendaftar", wajibLogin, aman(async (req, res) => {
   const t = Number(req.query.tahap);
   const { rows } = [1, 2, 3, 4].includes(t)
@@ -277,10 +257,9 @@ app.get("/api/pendaftar", wajibLogin, aman(async (req, res) => {
   res.json(rows);
 }));
 
-// Tambah pendaftar baru (terbuka untuk umum: dipakai daftar.html dan menu Formulir baru)
 app.post("/api/pendaftar", aman(async (req, res) => {
   const b = req.body || {};
-  if (b.website) return res.status(201).json({ id: 0 });   // kolom jebakan untuk bot
+  if (b.website) return res.status(201).json({ id: 0 });  
 
   const t = k => String(b[k] ?? "").trim().slice(0, 150);
   const nama = t("nama"), jk = t("jk"), kelas = t("kelas"), usia = Number(b.usia);
@@ -316,7 +295,6 @@ app.post("/api/pendaftar", aman(async (req, res) => {
   res.status(201).json({ id });
 }));
 
-// Pindahkan tahap pendaftar (misalnya jadi 'Diterima')
 app.patch("/api/pendaftar/:id/tahap", wajibLogin, aman(async (req, res) => {
   const tahap = Number(req.body && req.body.tahap);
   const id = Number(req.params.id);
@@ -327,15 +305,11 @@ app.patch("/api/pendaftar/:id/tahap", wajibLogin, aman(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// Catat satu kunjungan website (dipanggil daftar.html)
 app.post("/api/kunjungan", aman(async (req, res) => {
   await q("UPDATE pengaturan SET nilai = nilai + 1 WHERE kunci = 'pengunjung'");
   res.json({ ok: true });
 }));
 
-// ---------- CHAT ASISTEN AI (lewat n8n) ----------
-// Server meneruskan pertanyaan ke workflow n8n, lalu n8n yang memanggil model AI.
-// Kunci model AI tersimpan di n8n, tidak di website ini.
 app.post("/api/chat", wajibLogin, aman(async (req, res) => {
   const url = process.env.N8N_CHAT_URL;
   if (!url) {
@@ -367,7 +341,6 @@ ATURAN: hanya bahas PPDB sekolah ini. Kalau pertanyaannya di luar itu, tolak den
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-api-key": process.env.N8N_WEBHOOK_KEY || "" },
-      // 'riwayat' ikut dikirim supaya prompt lama di n8n (yang memakai body.riwayat) tetap jalan.
       body: JSON.stringify({ sistem, prompt, pesan, riwayat }),
       signal: AbortSignal.timeout(25000)
     });
@@ -382,7 +355,6 @@ ATURAN: hanya bahas PPDB sekolah ini. Kalau pertanyaannya di luar itu, tolak den
   }
 }));
 
-// ---------- PENANGANAN ERROR ----------
 app.use((err, req, res, next) => {
   if (err && err.type === "entity.parse.failed") return res.status(400).json({ error: "Format data tidak valid" });
   if (err && err.type === "entity.too.large") return res.status(413).json({ error: "Data terlalu besar" });
